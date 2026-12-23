@@ -20,3 +20,9 @@ Supply one row per modeled date using YYYY-MM-DD, rainfall in millimetres, and p
 ## Verify
 
 Run `python check.py` with Python 3.11 or newer after the build step when applicable. The check verifies the bundled scenario and confirms that an invalid input returns an error.
+
+## Report field `spill_dates`
+
+Dates with overflow in chronological order. Filling exactly to capacity produces no spill.
+
+Every JSON object must have unique field names, including nested records.

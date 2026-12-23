@@ -4,6 +4,7 @@ try
 {
     if (args.Length != 1) throw new ArgumentException("Pass one JSON input file");
     using var data = JsonDocument.Parse(File.ReadAllText(args[0]));
+    CheckFields(data.RootElement);
     Console.WriteLine(JsonSerializer.Serialize(Analyze(data.RootElement)));
     return 0;
 }
@@ -13,6 +14,23 @@ catch (Exception error) when (error is IOException or JsonException or FormatExc
 {
     Console.Error.WriteLine(error.Message);
     return 2;
+}
+
+static void CheckFields(JsonElement node)
+{
+    if (node.ValueKind == JsonValueKind.Array)
+    {
+        foreach (var item in node.EnumerateArray()) CheckFields(item);
+    }
+    else if (node.ValueKind == JsonValueKind.Object)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var field in node.EnumerateObject())
+        {
+            if (!keys.Add(field.Name)) throw new ArgumentException($"Duplicate field: {field.Name}");
+            CheckFields(field.Value);
+        }
+    }
 }
 
 static object Analyze(JsonElement input)
@@ -41,6 +59,7 @@ static object Analyze(JsonElement input)
 
     decimal remaining = initial;
     decimal capturedTotal = 0, overflowTotal = 0, deliveredTotal = 0, unmetTotal = 0;
+    var spillDates = new List<DateOnly>();
     var daily = new List<object>();
     foreach (var entry in entries.OrderBy(entry => entry.Date))
     {
@@ -56,6 +75,7 @@ static object Analyze(JsonElement input)
         overflowTotal += overflow;
         deliveredTotal += delivered;
         unmetTotal += unmet;
+        if (overflow > 0) spillDates.Add(entry.Date);
         daily.Add(new
         {
             date = entry.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
@@ -65,7 +85,7 @@ static object Analyze(JsonElement input)
     }
     return new
     {
-        initial_l = initial, captured_l = capturedTotal, overflow_l = overflowTotal,
+        spill_dates = spillDates, initial_l = initial, captured_l = capturedTotal, overflow_l = overflowTotal,
         delivered_l = deliveredTotal, unmet_l = unmetTotal, ending_l = remaining, days = daily,
     };
 }
